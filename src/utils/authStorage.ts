@@ -1,9 +1,15 @@
 import { UserAccount } from '../types/auth';
-import { db } from './firebase';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
 const STORAGE_USERS_KEY = 'app_registered_users_v1';
 const STORAGE_CURRENT_USER_KEY = 'app_current_user_v1';
+
+async function getFirestoreHelpers() {
+  const [{ db }, { doc, getDoc, setDoc, updateDoc }] = await Promise.all([
+    import('./firebase'),
+    import('firebase/firestore'),
+  ]);
+  return { db, doc, getDoc, setDoc, updateDoc };
+}
 
 export function getStoredUsers(): UserAccount[] {
   try {
@@ -79,6 +85,7 @@ export async function registerWithEmailAndPin(params: {
 
   // 2. Check cloud Firestore if account already exists
   try {
+    const { db, doc, getDoc } = await getFirestoreHelpers();
     const userDocRef = doc(db, 'users', trimmedEmail);
     const cloudDoc = await getDoc(userDocRef);
     if (cloudDoc.exists()) {
@@ -113,6 +120,7 @@ export async function registerWithEmailAndPin(params: {
 
   // 4. Sync to Firebase Firestore in the cloud
   try {
+    const { db, doc, setDoc } = await getFirestoreHelpers();
     const userDocRef = doc(db, 'users', trimmedEmail);
     await setDoc(
       userDocRef,
@@ -155,6 +163,7 @@ export async function loginWithEmailAndPin(
   // If not found in localStorage, fetch from cloud Firestore (cross-device login)
   if (!user) {
     try {
+      const { db, doc, getDoc } = await getFirestoreHelpers();
       const userDocRef = doc(db, 'users', trimmedEmail);
       const cloudSnap = await getDoc(userDocRef);
       if (cloudSnap.exists()) {
@@ -208,6 +217,7 @@ export async function loginWithEmailAndPin(
 
   // Background update on Firebase Firestore
   try {
+    const { db, doc, updateDoc } = await getFirestoreHelpers();
     const userDocRef = doc(db, 'users', trimmedEmail);
     updateDoc(userDocRef, {
       lastLoginAt: updatedUser.lastLoginAt,
@@ -256,6 +266,7 @@ export async function updateUserPin(
 
   // Update in Firebase Firestore
   try {
+    const { db, doc, updateDoc } = await getFirestoreHelpers();
     const userDocRef = doc(db, 'users', trimmedEmail);
     await updateDoc(userDocRef, {
       mPin: trimmedPin,

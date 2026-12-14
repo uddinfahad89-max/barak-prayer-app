@@ -1,7 +1,5 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, Suspense, lazy } from 'react';
 import {
-  User,
-  Coins,
   Bell,
   Gift,
   ArrowRight,
@@ -16,35 +14,39 @@ import {
   Home,
   Clock,
   BookMarked,
-  Users,
   MapPin,
-  RefreshCw,
   Plane,
-  UserCheck,
   HeartHandshake,
   Edit3,
   Plus,
   KeyRound,
-  X,
   Cloud,
   MoreVertical,
   Code2,
   Smartphone,
 } from 'lucide-react';
-import { QiblaModal } from './QiblaModal';
-import { TasbihModal } from './TasbihModal';
-import { DuasModal } from './DuasModal';
-import { JournalModal } from './JournalModal';
-import { InspirationModal } from './InspirationModal';
-import { CampaignModal } from './CampaignModal';
-import { QuranView } from './QuranModal';
-import { UmmahView } from './UmmahView';
-import { ImamMatrimonyView } from './ImamMatrimonyView';
-import { ImamPortalModal } from './ImamPortalModal';
 import { LocationMeta, AppLanguage } from '../types';
 import { TRANSLATIONS, getPrayerName } from '../utils/translations';
 import { formatToIndian12Hour } from '../utils/prayerCalc';
 import { UserAccount, AuthMode } from '../types/auth';
+
+const QiblaModal = lazy(() => import('./QiblaModal').then((m) => ({ default: m.QiblaModal })));
+const TasbihModal = lazy(() => import('./TasbihModal').then((m) => ({ default: m.TasbihModal })));
+const DuasModal = lazy(() => import('./DuasModal').then((m) => ({ default: m.DuasModal })));
+const JournalModal = lazy(() => import('./JournalModal').then((m) => ({ default: m.JournalModal })));
+const InspirationModal = lazy(() => import('./InspirationModal').then((m) => ({ default: m.InspirationModal })));
+const CampaignModal = lazy(() => import('./CampaignModal').then((m) => ({ default: m.CampaignModal })));
+const ImamPortalModal = lazy(() => import('./ImamPortalModal').then((m) => ({ default: m.ImamPortalModal })));
+const QuranView = lazy(() => import('./QuranModal').then((m) => ({ default: m.QuranView })));
+const UmmahView = lazy(() => import('./UmmahView').then((m) => ({ default: m.UmmahView })));
+const ImamMatrimonyView = lazy(() => import('./ImamMatrimonyView').then((m) => ({ default: m.ImamMatrimonyView })));
+
+const TabLoadingFallback: React.FC = () => (
+  <div className="py-16 flex flex-col items-center justify-center gap-3 text-emerald-300/80">
+    <div className="w-7 h-7 rounded-full border-2 border-[#E2A336] border-t-transparent animate-spin" />
+    <span className="text-xs font-medium">Loading...</span>
+  </div>
+);
 
 interface MuslimAppViewProps {
   // Navigation & Location
@@ -126,13 +128,15 @@ export const MuslimAppView: React.FC<MuslimAppViewProps> = ({
   });
 
   const handleAddCoins = (amount: number) => {
-    const newTotal = coins + amount;
-    setCoins(newTotal);
-    try {
-      localStorage.setItem('muslim_app_coins', String(newTotal));
-    } catch {
-      // ignore
-    }
+    setCoins((prev) => {
+      const newTotal = prev + amount;
+      try {
+        localStorage.setItem('muslim_app_coins', String(newTotal));
+      } catch {
+        // ignore
+      }
+      return newTotal;
+    });
   };
 
   // Feature modals
@@ -1167,32 +1171,38 @@ export const MuslimAppView: React.FC<MuslimAppViewProps> = ({
         {/* TAB 3: QURAN */}
         {activeTab === 'quran' && (
           <div className="animate-in fade-in duration-200">
-            <QuranView />
+            <Suspense fallback={<TabLoadingFallback />}>
+              <QuranView />
+            </Suspense>
           </div>
         )}
 
         {/* TAB 4: UMRAH & UMMAH */}
         {activeTab === 'ummah' && (
           <div className="animate-in fade-in duration-200">
-            <UmmahView
-              onAddCoin={handleAddCoins}
-              lang={lang}
-              onNavigateToMatrimony={() => setActiveTab('matrimony')}
-            />
+            <Suspense fallback={<TabLoadingFallback />}>
+              <UmmahView
+                onAddCoin={handleAddCoins}
+                lang={lang}
+                onNavigateToMatrimony={() => setActiveTab('matrimony')}
+              />
+            </Suspense>
           </div>
         )}
 
         {/* TAB 5: IMAM, MOSQUE & MATRIMONY (উমরাহ পরে) */}
         {activeTab === 'matrimony' && (
           <div className="animate-in fade-in duration-200">
-            <ImamMatrimonyView onAddCoin={handleAddCoins} lang={lang} />
+            <Suspense fallback={<TabLoadingFallback />}>
+              <ImamMatrimonyView onAddCoin={handleAddCoins} lang={lang} />
+            </Suspense>
           </div>
         )}
       </div>
 
       {/* Bottom Navigation Bar */}
       <nav
-        className="sticky bottom-0 z-40 w-full bg-[#09332E] border-t border-white/10 px-2 sm:px-4 py-2 flex items-center justify-around shadow-2xl backdrop-blur-md"
+        className="sticky bottom-0 z-40 w-full bg-[#09332E] border-t border-white/10 px-2 sm:px-4 py-2 flex items-center justify-around shadow-2xl"
         id="bottom-navigation-bar"
       >
         {/* Nav 1: Home */}
@@ -1258,57 +1268,73 @@ export const MuslimAppView: React.FC<MuslimAppViewProps> = ({
         </button>
       </nav>
 
-      {/* POPUP MODALS */}
-      <QiblaModal
-        isOpen={isQiblaOpen}
-        onClose={() => setIsQiblaOpen(false)}
-        userLat={userLat}
-        userLon={userLon}
-        userCity={displayCity}
-        lang={lang}
-      />
+      {/* POPUP MODALS (Lazy mounted only when open) */}
+      <Suspense fallback={null}>
+        {isQiblaOpen && (
+          <QiblaModal
+            isOpen={isQiblaOpen}
+            onClose={() => setIsQiblaOpen(false)}
+            userLat={userLat}
+            userLon={userLon}
+            userCity={displayCity}
+            lang={lang}
+          />
+        )}
 
-      <TasbihModal
-        isOpen={isTasbihOpen}
-        onClose={() => setIsTasbihOpen(false)}
-        coins={coins}
-        onAddCoin={handleAddCoins}
-        lang={lang}
-      />
+        {isTasbihOpen && (
+          <TasbihModal
+            isOpen={isTasbihOpen}
+            onClose={() => setIsTasbihOpen(false)}
+            coins={coins}
+            onAddCoin={handleAddCoins}
+            lang={lang}
+          />
+        )}
 
-      <DuasModal
-        isOpen={isDuasOpen}
-        onClose={() => setIsDuasOpen(false)}
-        lang={lang}
-      />
+        {isDuasOpen && (
+          <DuasModal
+            isOpen={isDuasOpen}
+            onClose={() => setIsDuasOpen(false)}
+            lang={lang}
+          />
+        )}
 
-      <JournalModal
-        isOpen={isJournalOpen}
-        onClose={() => setIsJournalOpen(false)}
-        onAddCoin={handleAddCoins}
-        lang={lang}
-      />
+        {isJournalOpen && (
+          <JournalModal
+            isOpen={isJournalOpen}
+            onClose={() => setIsJournalOpen(false)}
+            onAddCoin={handleAddCoins}
+            lang={lang}
+          />
+        )}
 
-      <InspirationModal
-        isOpen={isInspirationOpen}
-        onClose={() => setIsInspirationOpen(false)}
-        lang={lang}
-      />
+        {isInspirationOpen && (
+          <InspirationModal
+            isOpen={isInspirationOpen}
+            onClose={() => setIsInspirationOpen(false)}
+            lang={lang}
+          />
+        )}
 
-      <CampaignModal
-        isOpen={isCampaignOpen}
-        onClose={() => setIsCampaignOpen(false)}
-        onAddCoin={handleAddCoins}
-        campaignTitle={selectedForYouTitle}
-        lang={lang}
-      />
+        {isCampaignOpen && (
+          <CampaignModal
+            isOpen={isCampaignOpen}
+            onClose={() => setIsCampaignOpen(false)}
+            onAddCoin={handleAddCoins}
+            campaignTitle={selectedForYouTitle}
+            lang={lang}
+          />
+        )}
 
-      <ImamPortalModal
-        isOpen={isImamPortalOpen}
-        onClose={() => setIsImamPortalOpen(false)}
-        onAddCoin={handleAddCoins}
-        lang={lang}
-      />
+        {isImamPortalOpen && (
+          <ImamPortalModal
+            isOpen={isImamPortalOpen}
+            onClose={() => setIsImamPortalOpen(false)}
+            onAddCoin={handleAddCoins}
+            lang={lang}
+          />
+        )}
+      </Suspense>
 
       {/* Daily Gift Modal */}
       {isGiftModalOpen && (
@@ -1360,7 +1386,11 @@ export const MuslimAppView: React.FC<MuslimAppViewProps> = ({
             <button
               onClick={() => {
                 if (typeof Notification !== 'undefined') {
-                  Notification.requestPermission();
+                  try {
+                    Promise.resolve(Notification.requestPermission()).catch(() => {});
+                  } catch {
+                    // ignore if restricted
+                  }
                 }
                 setIsNotificationInfoOpen(false);
               }}

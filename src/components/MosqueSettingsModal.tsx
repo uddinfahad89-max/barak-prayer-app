@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Building2, Bell, Check, Clock, Volume2, Sparkles, ShieldCheck, Square } from 'lucide-react';
 import { JamaatTimes, PrayerDisplayInfo } from '../types';
-import { playPrayerChime, playAzan, stopAzan, isAzanPlaying } from '../utils/audioAlert';
+import { playPrayerChime, playAzan, stopAzan, isAzanPlaying, showSafeNotification } from '../utils/audioAlert';
 import { formatToIndian12Hour } from '../utils/prayerCalc';
 
 interface MosqueSettingsModalProps {
@@ -59,10 +59,10 @@ export const MosqueSettingsModal: React.FC<MosqueSettingsModalProps> = ({
         setNotificationStatus(perm);
         if (perm === 'granted') {
           playPrayerChime();
-          new Notification('🕌 নোটিফিকেশন সক্রিয় হয়েছে!', {
-            body: 'জামাতের নির্ধারিত সময়ে আপনি স্বয়ংক্রিয় অ্যালার্ম পাবেন।',
-            icon: '/icon.svg',
-          });
+          showSafeNotification(
+            '🕌 নোটিফিকেশন সক্রিয় হয়েছে!',
+            'জামাতের নির্ধারিত সময়ে আপনি স্বয়ংক্রিয় অ্যালার্ম পাবেন।'
+          );
         }
       } catch (err) {
         console.warn('Notification permission error or denied', err);

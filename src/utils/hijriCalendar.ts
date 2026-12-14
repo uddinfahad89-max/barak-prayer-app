@@ -209,6 +209,18 @@ function getJulianDay(date: Date): number {
   return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + b - 1524.5;
 }
 
+const ISLAMIC_FORMATTER: Intl.DateTimeFormat | null = (() => {
+  try {
+    return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return null;
+  }
+})();
+
 /**
  * Kuwaiti / Umm al-Qura standard algorithm for converting Julian Day to Hijri date.
  * Allows adjustment offset (usually 0, -1, or +1 day depending on local moon sighting).
@@ -217,15 +229,10 @@ export function calculateHijriFromDate(date: Date, adjustmentDays: number = 0): 
   // Apply adjustment (e.g. +1 or -1 day for subcontinent lunar sighting)
   const adjustedDate = new Date(date.getTime() + adjustmentDays * 24 * 60 * 60 * 1000);
 
-  // Try standard Intl if available for Islamic calendar
+  // Use cached standard Intl if available for Islamic calendar
   try {
-    const formatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-      day: 'numeric',
-      month: 'numeric',
-      year: 'numeric',
-    });
-
-    const parts = formatter.formatToParts(adjustedDate);
+    if (!ISLAMIC_FORMATTER) throw new Error('Intl unavailable');
+    const parts = ISLAMIC_FORMATTER.formatToParts(adjustedDate);
     let hDay = 1;
     let hMonth = 1;
     let hYear = 1448;

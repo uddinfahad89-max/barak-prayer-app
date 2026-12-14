@@ -49,9 +49,15 @@ export const DataEditorModal: React.FC<DataEditorModalProps> = ({
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(rawJson);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(rawJson)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        })
+        .catch(() => {});
+    }
   };
 
   const handleResetToDefaults = () => {

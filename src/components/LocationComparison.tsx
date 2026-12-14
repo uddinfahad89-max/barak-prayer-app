@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { MapPin, ArrowRightLeft, Building2 } from 'lucide-react';
 import { LocationMeta, PrayerTimetableItem } from '../types';
 import { applyOffset } from '../utils/prayerCalc';
@@ -20,10 +20,12 @@ export const LocationComparison: React.FC<LocationComparisonProps> = ({
 }) => {
   const [selectedDistrict, setSelectedDistrict] = useState<string>('all');
 
-  const filteredLocations = locations.filter((loc) => {
-    if (selectedDistrict === 'all') return true;
-    return loc.district?.toLowerCase() === selectedDistrict?.toLowerCase();
-  });
+  const filteredLocations = useMemo(() => {
+    return locations.filter((loc) => {
+      if (selectedDistrict === 'all') return true;
+      return loc.district?.toLowerCase() === selectedDistrict?.toLowerCase();
+    });
+  }, [locations, selectedDistrict]);
 
   // Group by district
   const districts = ['Cachar', 'Hailakandi', 'Karimganj'];

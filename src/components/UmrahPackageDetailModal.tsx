@@ -41,28 +41,21 @@ export const UmrahPackageDetailModal: React.FC<UmrahPackageDetailModalProps> = (
 
   const display = getUmrahDisplay(pkg, lang);
 
-  const handleWhatsApp = () => {
-    const cleanNumber = pkg.whatsappNumber.replace(/[^0-9]/g, '');
-    let message = '';
-    if (lang === 'en') {
-      message = encodeURIComponent(
-        `Assalamu Alaikum. I am interested in your '${display.packageTitle}' Umrah package (₹${pkg.pricePerPerson.toLocaleString('en-IN')} per person). Please share more details and booking procedure.`
-      );
-    } else if (lang === 'ur') {
-      message = encodeURIComponent(
-        `السلام علیکم! میں آپ کے '${display.packageTitle}' عمرہ پیکیج (فی کس ₹${pkg.pricePerPerson.toLocaleString('en-IN')}) کے بارے میں معلومات اور بکنگ کے لیے رابطہ کر رہا ہوں۔`
-      );
-    } else {
-      message = encodeURIComponent(
-        `আসসালামু আলাইকুম। আমি আপনাদের '${display.packageTitle}' উমরাহ প্যাকেজ (জনপ্রতি ₹${pkg.pricePerPerson.toLocaleString('en-IN')}) সম্পর্কে বিস্তারিত জানতে ও বুকিং করতে আগ্রহী।`
-      );
-    }
-    window.open(`https://wa.me/${cleanNumber}?text=${message}`, '_blank');
-  };
-
-  const handleCall = () => {
-    window.open(`tel:${pkg.contactPhone}`, '_self');
-  };
+  const cleanNumber = pkg.whatsappNumber.replace(/[^0-9]/g, '');
+  let waMessage = '';
+  if (lang === 'en') {
+    waMessage = encodeURIComponent(
+      `Assalamu Alaikum. I am interested in your '${display.packageTitle}' Umrah package (₹${pkg.pricePerPerson.toLocaleString('en-IN')} per person). Please share more details and booking procedure.`
+    );
+  } else if (lang === 'ur') {
+    waMessage = encodeURIComponent(
+      `السلام علیکم! میں آپ کے '${display.packageTitle}' عمرہ پیکیج (فی کس ₹${pkg.pricePerPerson.toLocaleString('en-IN')}) کے بارے میں معلومات اور بکنگ کے لیے رابطہ کر رہا ہوں۔`
+    );
+  } else {
+    waMessage = encodeURIComponent(
+      `আসসালামু আলাইকুম। আমি আপনাদের '${display.packageTitle}' উমরাহ প্যাকেজ (জনপ্রতি ₹${pkg.pricePerPerson.toLocaleString('en-IN')}) সম্পর্কে বিস্তারিত জানতে ও বুকিং করতে আগ্রহী।`
+    );
+  }
 
   const handleShare = () => {
     const text = `🕋 ${display.packageTitle}\n${
@@ -79,10 +72,14 @@ export const UmrahPackageDetailModal: React.FC<UmrahPackageDetailModalProps> = (
       lang === 'en' ? 'Contact' : lang === 'ur' ? 'رابطہ' : 'যোগাযোগ'
     }: ${pkg.contactPhone}`;
 
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2500);
+        })
+        .catch(() => {});
     }
   };
 
@@ -166,20 +163,22 @@ export const UmrahPackageDetailModal: React.FC<UmrahPackageDetailModalProps> = (
 
             {/* Direct Contact Buttons */}
             <div className="flex items-center gap-2">
-              <button
-                onClick={handleWhatsApp}
-                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer"
+              <a
+                href={`https://wa.me/${cleanNumber}?text=${waMessage}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95"
               >
                 <MessageCircle className="w-4 h-4 fill-white" />
                 <span>{lang === 'en' ? 'WhatsApp Booking' : lang === 'ur' ? 'واٹس ایپ رابطہ' : 'WhatsApp এ বুকিং'}</span>
-              </button>
-              <button
-                onClick={handleCall}
-                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#E2A336] hover:bg-[#c98e2a] text-[#03221F] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer"
+              </a>
+              <a
+                href={`tel:${pkg.contactPhone}`}
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#E2A336] hover:bg-[#c98e2a] text-[#03221F] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95"
               >
                 <Phone className="w-4 h-4" />
                 <span>{lang === 'en' ? 'Call Now' : lang === 'ur' ? 'کال کریں' : 'কল করুন'}</span>
-              </button>
+              </a>
             </div>
           </div>
 

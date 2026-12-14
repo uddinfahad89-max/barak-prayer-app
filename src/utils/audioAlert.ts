@@ -109,3 +109,19 @@ export function isAzanPlaying(): boolean {
   return Boolean(activeAzanAudio && !activeAzanAudio.paused);
 }
 
+/**
+ * Safely displays a notification across desktop and Android Chrome/PWA environments
+ * (Android throws Illegal constructor on `new Notification()` and requires SW `showNotification`).
+ */
+export function showSafeNotification(title: string, body: string, icon = '/icon.svg'): void {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    new Notification(title, { body, icon });
+  } catch {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => reg.showNotification(title, { body, icon }))
+        .catch(() => {});
+    }
+  }
+}

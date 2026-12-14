@@ -36,6 +36,7 @@ export const MatrimonyBiodataFormModal: React.FC<MatrimonyBiodataFormModalProps>
   const [guardianPhone, setGuardianPhone] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [bioNotes, setBioNotes] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   // Selected religious practices
   const [selectedPractices, setSelectedPractices] = useState<string[]>([
@@ -65,6 +66,7 @@ export const MatrimonyBiodataFormModal: React.FC<MatrimonyBiodataFormModalProps>
       setWhatsappNumber(initialData.whatsappNumber || '');
       setBioNotes(initialData.bioNotes || '');
       setSelectedPractices(initialData.religiousPractices || ['৫ ওয়াক্ত নামাজি', 'হালাল উপার্জনে যত্নশীল']);
+      setErrorMsg('');
     } else if (isOpen) {
       setType('groom');
       setFullName('');
@@ -86,6 +88,7 @@ export const MatrimonyBiodataFormModal: React.FC<MatrimonyBiodataFormModalProps>
       setWhatsappNumber('');
       setBioNotes('');
       setSelectedPractices(['৫ ওয়াক্ত নামাজি', 'হালাল উপার্জনে যত্নশীল']);
+      setErrorMsg('');
     }
   }, [initialData, isOpen]);
 
@@ -113,9 +116,14 @@ export const MatrimonyBiodataFormModal: React.FC<MatrimonyBiodataFormModalProps>
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !guardianPhone.trim() || !education.trim()) {
-      alert('দয়া করে নাম, শিক্ষাগত যোগ্যতা এবং অভিভাবকের ফোন নম্বর সঠিকভাবে দিন।');
+      setErrorMsg(
+        lang === 'en'
+          ? 'Please enter full name, educational qualification, and guardian phone number.'
+          : 'দয়া করে নাম, শিক্ষাগত যোগ্যতা এবং অভিভাবকের ফোন নম্বর সঠিকভাবে দিন।'
+      );
       return;
     }
+    setErrorMsg('');
 
     const generatedCode = codeName.trim()
       ? codeName.trim()
@@ -477,6 +485,12 @@ export const MatrimonyBiodataFormModal: React.FC<MatrimonyBiodataFormModalProps>
               </div>
             </div>
           </div>
+
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-600 text-rose-200 text-xs">
+              {errorMsg}
+            </div>
+          )}
 
           {/* Submit CTA */}
           <div className="pt-2">

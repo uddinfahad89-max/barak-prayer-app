@@ -30,6 +30,36 @@ export interface SyncResult {
   totalSyncedItems: number;
   details: Record<string, number>;
   error?: string;
+  errorCode?: string;
+}
+
+function getFirestoreErrorDetails(err: unknown): { message: string; code?: string; isPermissionDenied: boolean } {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : undefined;
+  const message = err instanceof Error ? err.message : String(err || 'Unknown Firestore sync error');
+  const isPermissionDenied =
+    code === 'permission-denied' ||
+    message.toLowerCase().includes('missing or insufficient permissions') ||
+    message.toLowerCase().includes('permission-denied');
+  return { message, code, isPermissionDenied };
+}
+
+async function commitInBatches<T extends { id: string }>(
+  collectionName: string,
+  items: T[]
+) {
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+    const chunk = items.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    for (const item of chunk) {
+      const docRef = doc(db, collectionName, item.id);
+      batch.set(docRef, { ...item, syncedAt: serverTimestamp() }, { merge: true });
+    }
+    await batch.commit();
+  }
 }
 
 const STORAGE_LAST_SYNC_KEY = 'app_firebase_last_sync_time';
@@ -175,12 +205,7 @@ export async function saveAllPrayerAppDataToFirebase(
     }
 
     // Save batch for Imams
-    const imamsBatch = writeBatch(db);
-    for (const imam of localImams) {
-      const docRef = doc(db, 'imams', imam.id);
-      imamsBatch.set(docRef, { ...imam, syncedAt: serverTimestamp() }, { merge: true });
-    }
-    await imamsBatch.commit();
+    await commitInBatches('imams', localImams);
     details['imams'] = localImams.length;
     totalCount += localImams.length;
     updateProgress('imams', 'saved', localImams.length);
@@ -198,12 +223,7 @@ export async function saveAllPrayerAppDataToFirebase(
       // ignore
     }
 
-    const vacanciesBatch = writeBatch(db);
-    for (const vac of localVacancies) {
-      const docRef = doc(db, 'mosque_vacancies', vac.id);
-      vacanciesBatch.set(docRef, { ...vac, syncedAt: serverTimestamp() }, { merge: true });
-    }
-    await vacanciesBatch.commit();
+    await commitInBatches('mosque_vacancies', localVacancies);
     details['mosque_vacancies'] = localVacancies.length;
     totalCount += localVacancies.length;
     updateProgress('vacancies', 'saved', localVacancies.length);
@@ -221,12 +241,7 @@ export async function saveAllPrayerAppDataToFirebase(
       // ignore
     }
 
-    const packagesBatch = writeBatch(db);
-    for (const pkg of localPackages) {
-      const docRef = doc(db, 'umrah_packages', pkg.id);
-      packagesBatch.set(docRef, { ...pkg, syncedAt: serverTimestamp() }, { merge: true });
-    }
-    await packagesBatch.commit();
+    await commitInBatches('umrah_packages', localPackages);
     details['umrah_packages'] = localPackages.length;
     totalCount += localPackages.length;
     updateProgress('umrah', 'saved', localPackages.length);
@@ -244,12 +259,7 @@ export async function saveAllPrayerAppDataToFirebase(
       // ignore
     }
 
-    const matrimonyBatch = writeBatch(db);
-    for (const mat of localMatrimonials) {
-      const docRef = doc(db, 'matrimony_profiles', mat.id);
-      matrimonyBatch.set(docRef, { ...mat, syncedAt: serverTimestamp() }, { merge: true });
-    }
-    await matrimonyBatch.commit();
+    await commitInBatches('matrimony_profiles', localMatrimonials);
     details['matrimony_profiles'] = localMatrimonials.length;
     totalCount += localMatrimonials.length;
     updateProgress('matrimony', 'saved', localMatrimonials.length);
@@ -279,14 +289,22 @@ export async function saveAllPrayerAppDataToFirebase(
       details,
     };
   } catch (err: unknown) {
-    console.error('Error saving all prayer app data to Firebase:', err);
-    const errorMessage = err instanceof Error ? err.message : 'Unknown Firestore sync error';
+    const { message, code, isPermissionDenied } = getFirestoreErrorDetails(err);
+    progress.forEach((p) => {
+      if (p.status === 'saving') {
+        p.status = 'error';
+      }
+    });
+    if (onProgress) onProgress([...progress]);
+
+    console.warn('Firebase sync notice:', message);
     return {
       success: false,
       timestamp: new Date().toISOString(),
       totalSyncedItems: totalCount,
       details,
-      error: errorMessage,
+      error: message,
+      errorCode: isPermissionDenied ? 'permission-denied' : code,
     };
   }
 }
@@ -306,6 +324,8 @@ export async function fetchAllDataFromFirebase(): Promise<{
   imamsCount?: number;
   packagesCount?: number;
   matrimonialsCount?: number;
+  error?: string;
+  errorCode?: string;
 }> {
   const result: {
     timetable?: TimetableData;
@@ -319,6 +339,8 @@ export async function fetchAllDataFromFirebase(): Promise<{
     imamsCount?: number;
     packagesCount?: number;
     matrimonialsCount?: number;
+    error?: string;
+    errorCode?: string;
   } = {};
 
   try {
@@ -364,7 +386,10 @@ export async function fetchAllDataFromFirebase(): Promise<{
 
     return result;
   } catch (err) {
-    console.warn('Could not fetch from Firebase:', err);
+    const { message, code, isPermissionDenied } = getFirestoreErrorDetails(err);
+    console.warn('Could not fetch from Firebase:', message);
+    result.error = message;
+    result.errorCode = isPermissionDenied ? 'permission-denied' : code;
     return result;
   }
 }

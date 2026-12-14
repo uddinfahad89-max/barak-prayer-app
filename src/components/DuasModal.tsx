@@ -201,9 +201,15 @@ export const DuasModal: React.FC<DuasModalProps> = ({ isOpen, onClose, lang = 'e
   });
 
   const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          setCopiedId(id);
+          setTimeout(() => setCopiedId(null), 2000);
+        })
+        .catch(() => {});
+    }
   };
 
   const modalTitle =

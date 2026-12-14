@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   X,
   Building2,
@@ -11,6 +11,7 @@ import {
   UserCheck,
   Edit3,
   Trash2,
+  Check,
 } from 'lucide-react';
 import { MosqueVacancy, AppLanguage } from '../types';
 import { getMosqueDisplay } from '../utils/portalTranslations';
@@ -32,6 +33,8 @@ export const MosqueVacancyDetailModal: React.FC<MosqueVacancyDetailModalProps> =
   onEdit,
   onDelete,
 }) => {
+  const [copied, setCopied] = useState(false);
+
   if (!isOpen || !vacancy) return null;
 
   const d = getMosqueDisplay(vacancy, lang);
@@ -43,19 +46,16 @@ export const MosqueVacancyDetailModal: React.FC<MosqueVacancyDetailModalProps> =
       : `আসসালামু আলাইকুম। আপনাদের '${vacancy.mosqueName}' (${vacancy.area}, ${vacancy.district}) এর '${vacancy.position}' পদে নিয়োগ বিজ্ঞপ্তি দেখে যোগাযোগ করছি। আমি এই পদে খেদমতের জন্য আগ্রহী।`
   );
 
-  const handleWhatsApp = () => {
-    window.open(`https://wa.me/${cleanNumber}?text=${message}`, '_blank');
-  };
-
-  const handleCall = () => {
-    window.open(`tel:${vacancy.contactPhone}`, '_self');
-  };
-
   const handleShare = () => {
     const text = `🕌 ${d.mosqueName}\n${lang === 'en' ? 'Position' : 'পদ'}: ${d.position}\n${lang === 'en' ? 'Location' : 'স্থান'}: ${d.area}, ${d.district}\n${lang === 'en' ? 'Qualification' : 'যোগ্যতা'}: ${d.requiredQualification}\n${lang === 'en' ? 'Honorarium' : 'মাসিক হাদিয়া'}: ₹${vacancy.offeredSalary.toLocaleString('en-IN')}\n${lang === 'en' ? 'Contact' : 'যোগাযোগ'}: ${d.contactPerson} (${vacancy.contactPhone})`;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      alert(lang === 'en' ? 'Mosque vacancy copied to clipboard!' : 'মসজিদের নিয়োগ বিজ্ঞপ্তি ক্লিপবোর্ডে কপি করা হয়েছে!');
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2500);
+        })
+        .catch(() => {});
     }
   };
 
@@ -135,20 +135,22 @@ export const MosqueVacancyDetailModal: React.FC<MosqueVacancyDetailModalProps> =
 
             {/* Direct Connect Buttons */}
             <div className="flex items-center gap-2">
-              <button
-                onClick={handleWhatsApp}
-                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer"
+              <a
+                href={`https://wa.me/${cleanNumber}?text=${message}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95"
               >
                 <MessageCircle className="w-4 h-4 fill-white" />
                 <span>{lang === 'en' ? 'WhatsApp Apply' : 'WhatsApp এ আবেদন'}</span>
-              </button>
-              <button
-                onClick={handleCall}
-                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#E2A336] hover:bg-[#c98e2a] text-[#03221F] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer"
+              </a>
+              <a
+                href={`tel:${vacancy.contactPhone}`}
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#E2A336] hover:bg-[#c98e2a] text-[#03221F] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95"
               >
                 <Phone className="w-4 h-4" />
                 <span>{lang === 'en' ? 'Call Committee' : 'কমিটিতে কল করুন'}</span>
-              </button>
+              </a>
             </div>
           </div>
 
@@ -261,8 +263,16 @@ export const MosqueVacancyDetailModal: React.FC<MosqueVacancyDetailModalProps> =
               onClick={handleShare}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-900/80 hover:bg-emerald-800 text-emerald-200 font-semibold transition-colors cursor-pointer"
             >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>{lang === 'en' ? 'Share' : 'শেয়ার'}</span>
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
+              <span>
+                {copied
+                  ? lang === 'en'
+                    ? 'Copied!'
+                    : 'কপি হয়েছে!'
+                  : lang === 'en'
+                  ? 'Share'
+                  : 'শেয়ার'}
+              </span>
             </button>
           </div>
 

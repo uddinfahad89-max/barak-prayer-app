@@ -16,7 +16,8 @@ import {
   Plane,
   ShieldCheck,
   RefreshCw,
-  Sparkles,
+  Copy,
+  Check,
 } from 'lucide-react';
 import {
   saveAllPrayerAppDataToFirebase,
@@ -67,19 +68,50 @@ export const FirebaseSyncModal: React.FC<FirebaseSyncModalProps> = ({
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
   const [lastSync, setLastSync] = useState<string | null>(getLastSyncTime());
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isPermissionError, setIsPermissionError] = useState(false);
+  const [rulesCopied, setRulesCopied] = useState(false);
+
+  const RECOMMENDED_RULES = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /prayer_timetables/{docId} { allow read, write: if true; }
+    match /app_locations/{docId} { allow read, write: if true; }
+    match /mosque_settings/{docId} { allow read, write: if true; }
+    match /imams/{docId} { allow read, write: if true; }
+    match /mosque_vacancies/{docId} { allow read, write: if true; }
+    match /umrah_packages/{docId} { allow read, write: if true; }
+    match /matrimony_profiles/{docId} { allow read, write: if true; }
+    match /app_sync_meta/{docId} { allow read, write: if true; }
+    match /users/{email} { allow read, write: if true; }
+  }
+}`;
 
   useEffect(() => {
     if (isOpen) {
       setLastSync(getLastSyncTime());
       setErrorMessage(null);
+      setIsPermissionError(false);
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
+  const handleCopyRules = () => {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(RECOMMENDED_RULES)
+        .then(() => {
+          setRulesCopied(true);
+          setTimeout(() => setRulesCopied(false), 2500);
+        })
+        .catch(() => {});
+    }
+  };
+
   const handleSaveAll = async () => {
     setIsSaving(true);
     setErrorMessage(null);
+    setIsPermissionError(false);
     setSyncResult(null);
 
     try {
@@ -102,21 +134,37 @@ export const FirebaseSyncModal: React.FC<FirebaseSyncModalProps> = ({
       if (res.success) {
         setLastSync(res.timestamp);
       } else {
+        const permErr =
+          res.errorCode === 'permission-denied' ||
+          (res.error || '').toLowerCase().includes('missing or insufficient permissions');
+        setIsPermissionError(permErr);
         setErrorMessage(res.error || 'Failed to save to Firebase');
       }
     } catch (err: unknown) {
       setIsSaving(false);
-      setErrorMessage(err instanceof Error ? err.message : 'Unknown error during sync');
+      const msg = err instanceof Error ? err.message : 'Unknown error during sync';
+      setIsPermissionError(msg.toLowerCase().includes('missing or insufficient permissions'));
+      setErrorMessage(msg);
     }
   };
 
   const handleFetchAll = async () => {
     setIsFetching(true);
     setErrorMessage(null);
+    setIsPermissionError(false);
+    setSyncResult(null);
 
     try {
       const remoteData = await fetchAllDataFromFirebase();
       setIsFetching(false);
+      if (remoteData.error) {
+        const permErr =
+          remoteData.errorCode === 'permission-denied' ||
+          remoteData.error.toLowerCase().includes('missing or insufficient permissions');
+        setIsPermissionError(permErr);
+        setErrorMessage(remoteData.error);
+        return;
+      }
       if (onApplyRemoteData) {
         onApplyRemoteData(remoteData);
       }
@@ -132,7 +180,9 @@ export const FirebaseSyncModal: React.FC<FirebaseSyncModalProps> = ({
       });
     } catch (err: unknown) {
       setIsFetching(false);
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to retrieve data from Firebase');
+      const msg = err instanceof Error ? err.message : 'Failed to retrieve data from Firebase';
+      setIsPermissionError(msg.toLowerCase().includes('missing or insufficient permissions'));
+      setErrorMessage(msg);
     }
   };
 
@@ -222,14 +272,51 @@ export const FirebaseSyncModal: React.FC<FirebaseSyncModalProps> = ({
 
           {/* Error Message Alert */}
           {errorMessage && (
-            <div className="bg-rose-950/70 border border-rose-500/50 rounded-xl p-4 text-rose-200 flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-              <div className="text-xs leading-relaxed">
-                <div className="font-bold text-rose-300 text-sm mb-1">
-                  {lang === 'bn' ? 'সিঙ্ক করতে সমস্যা হয়েছে' : 'Sync Issue'}
+            <div className="bg-rose-950/70 border border-rose-500/50 rounded-xl p-4 text-rose-200 space-y-3">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                <div className="text-xs leading-relaxed">
+                  <div className="font-bold text-rose-300 text-sm mb-1">
+                    {isPermissionError
+                      ? lang === 'bn'
+                        ? 'ফায়ারবেস পারমিশন বন্ধ আছে (Firestore Rules)'
+                        : 'Firestore Permission Denied'
+                      : lang === 'bn'
+                      ? 'সিঙ্ক করতে সমস্যা হয়েছে'
+                      : 'Sync Issue'}
+                  </div>
+                  <div>{errorMessage}</div>
                 </div>
-                <div>{errorMessage}</div>
               </div>
+
+              {isPermissionError && (
+                <div className="bg-[#061815] border border-amber-500/30 rounded-lg p-3 space-y-2 text-[11px] text-amber-100">
+                  <div className="font-semibold text-amber-300">
+                    {lang === 'bn'
+                      ? 'সমাধান: Firebase Console (classic-fashion-pos) -> Firestore Database -> Rules এ নিচের রুলসটি Publish করুন:'
+                      : 'Fix: Paste these rules in Firebase Console (classic-fashion-pos) -> Firestore Database -> Rules -> Publish:'}
+                  </div>
+                  <pre className="bg-black/40 p-2 rounded text-[10px] text-emerald-300 overflow-x-auto font-mono leading-relaxed">
+                    {RECOMMENDED_RULES}
+                  </pre>
+                  <button
+                    type="button"
+                    onClick={handleCopyRules}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-semibold transition-colors cursor-pointer"
+                  >
+                    {rulesCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>
+                      {rulesCopied
+                        ? lang === 'bn'
+                          ? 'রুলস কপি হয়েছে!'
+                          : 'Rules Copied!'
+                        : lang === 'bn'
+                        ? 'Firestore Rules কপি করুন'
+                        : 'Copy Firestore Rules'}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

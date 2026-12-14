@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Calendar, Search, Download, Printer, Filter, CheckCircle2 } from 'lucide-react';
 import { LocationMeta, TimetableData, PrayerTimetableItem } from '../types';
 import { applyOffset, getBasePrayerTimesForDate, formatDateKey } from '../utils/prayerCalc';
@@ -28,36 +28,41 @@ export const TimetableTable: React.FC<TimetableTableProps> = ({
 
   // Generate list of rows based on selected view mode
   const currentYear = selectedDate.getFullYear();
+  const activeMonth = selectedDate.getMonth();
 
-  let dateList: Date[] = [];
-
-  if (viewMode === 'all_year') {
-    // All 365/366 days
-    const keys = Object.keys(timetable).sort();
-    dateList = keys.map((k) => {
-      const [m, d] = k.split('-').map((v) => parseInt(v, 10));
-      return new Date(currentYear, m - 1, d);
-    });
-  } else if (viewMode === 'specific_month') {
-    const daysInMonth = new Date(currentYear, specificMonth + 1, 0).getDate();
-    for (let day = 1; day <= daysInMonth; day++) {
-      dateList.push(new Date(currentYear, specificMonth, day));
+  const dateList = useMemo(() => {
+    const list: Date[] = [];
+    if (viewMode === 'all_year') {
+      const keys = Object.keys(timetable).sort();
+      return keys.map((k) => {
+        const [m, d] = k.split('-').map((v) => parseInt(v, 10));
+        return new Date(currentYear, m - 1, d);
+      });
+    } else if (viewMode === 'specific_month') {
+      const daysInMonth = new Date(currentYear, specificMonth + 1, 0).getDate();
+      for (let day = 1; day <= daysInMonth; day++) {
+        list.push(new Date(currentYear, specificMonth, day));
+      }
+      return list;
+    } else {
+      const daysInMonth = new Date(currentYear, activeMonth + 1, 0).getDate();
+      for (let day = 1; day <= daysInMonth; day++) {
+        list.push(new Date(currentYear, activeMonth, day));
+      }
+      return list;
     }
-  } else {
-    // Current active month
-    const month = selectedDate.getMonth();
-    const daysInMonth = new Date(currentYear, month + 1, 0).getDate();
-    for (let day = 1; day <= daysInMonth; day++) {
-      dateList.push(new Date(currentYear, month, day));
-    }
-  }
+  }, [viewMode, timetable, currentYear, specificMonth, activeMonth]);
 
   // Filter with search query
-  const filteredDates = dateList.filter((d) => {
-    const key = formatDateKey(d);
-    const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' });
-    return key.includes(searchQuery) || dateStr.toLowerCase().includes(searchQuery.toLowerCase());
-  });
+  const filteredDates = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return dateList;
+    return dateList.filter((d) => {
+      const key = formatDateKey(d);
+      const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' });
+      return key.includes(q) || dateStr.toLowerCase().includes(q);
+    });
+  }, [dateList, searchQuery]);
 
   // Export to CSV
   const handleExportCSV = () => {

@@ -44,37 +44,41 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   const [selectedState, setSelectedState] = useState<string>('all');
   const [barakDistrict, setBarakDistrict] = useState<'all' | 'Cachar' | 'Hailakandi' | 'Karimganj'>('all');
 
-  if (!isOpen) return null;
-
   // Filter Barak Valley locations
-  const filteredBarak = barakLocations.filter((loc) => {
-    if (barakDistrict !== 'all' && loc.district?.toLowerCase() !== barakDistrict.toLowerCase()) {
-      return false;
-    }
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      loc.name.toLowerCase().includes(q) ||
-      (loc.nameBn && loc.nameBn.toLowerCase().includes(q)) ||
-      loc.district.toLowerCase().includes(q)
-    );
-  });
+  const filteredBarak = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return barakLocations.filter((loc) => {
+      if (barakDistrict !== 'all' && loc.district?.toLowerCase() !== barakDistrict.toLowerCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        loc.name.toLowerCase().includes(q) ||
+        (loc.nameBn && loc.nameBn.toLowerCase().includes(q)) ||
+        loc.district.toLowerCase().includes(q)
+      );
+    });
+  }, [barakLocations, barakDistrict, searchQuery]);
 
   // Filter All-India locations
-  const filteredIndia = ALL_INDIA_LOCATIONS.filter((loc) => {
-    if (selectedState !== 'all' && loc.state.toLowerCase() !== selectedState.toLowerCase()) {
-      return false;
-    }
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      loc.name.toLowerCase().includes(q) ||
-      (loc.nameBn && loc.nameBn.toLowerCase().includes(q)) ||
-      (loc.nameUr && loc.nameUr.toLowerCase().includes(q)) ||
-      loc.state.toLowerCase().includes(q) ||
-      loc.district.toLowerCase().includes(q)
-    );
-  });
+  const filteredIndia = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return ALL_INDIA_LOCATIONS.filter((loc) => {
+      if (selectedState !== 'all' && loc.state.toLowerCase() !== selectedState.toLowerCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        loc.name.toLowerCase().includes(q) ||
+        (loc.nameBn && loc.nameBn.toLowerCase().includes(q)) ||
+        (loc.nameUr && loc.nameUr.toLowerCase().includes(q)) ||
+        loc.state.toLowerCase().includes(q) ||
+        loc.district.toLowerCase().includes(q)
+      );
+    });
+  }, [selectedState, searchQuery]);
+
+  if (!isOpen) return null;
 
   const isRtl = lang === 'ur';
 

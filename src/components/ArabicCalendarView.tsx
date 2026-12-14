@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ISLAMIC_MONTHS,
   calculateHijriFromDate,
@@ -36,7 +36,10 @@ export const ArabicCalendarView: React.FC<ArabicCalendarViewProps> = ({
   hijriAdjustment,
   onAdjustmentChange,
 }) => {
-  const currentHijri = calculateHijriFromDate(selectedDate, hijriAdjustment);
+  const currentHijri = useMemo(
+    () => calculateHijriFromDate(selectedDate, hijriAdjustment),
+    [selectedDate, hijriAdjustment]
+  );
 
   const [activeHijriYear, setActiveHijriYear] = useState<number>(currentHijri.year);
   const [activeMonthIndex, setActiveMonthIndex] = useState<number>(currentHijri.monthIndex);
@@ -44,12 +47,10 @@ export const ArabicCalendarView: React.FC<ArabicCalendarViewProps> = ({
 
   const monthMeta = ISLAMIC_MONTHS[activeMonthIndex];
 
-  // Generate days for this Hijri month
-  const monthDays: HijriDayCell[] = generateHijriMonthDays(
-    activeHijriYear,
-    activeMonthIndex,
-    selectedDate,
-    hijriAdjustment
+  // Generate days for this Hijri month (memoized to avoid recalculating on UI toggles)
+  const monthDays: HijriDayCell[] = useMemo(
+    () => generateHijriMonthDays(activeHijriYear, activeMonthIndex, selectedDate, hijriAdjustment),
+    [activeHijriYear, activeMonthIndex, selectedDate, hijriAdjustment]
   );
 
   const handlePrevMonth = () => {

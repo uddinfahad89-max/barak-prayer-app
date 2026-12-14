@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Clock, MapPin, Sliders, Volume2, Code2, Calendar, LocateFixed, Loader2, X, Building2, Moon, Smartphone, User, KeyRound, Cloud } from 'lucide-react';
 import { LocationMeta, AppLanguage } from '../types';
 import { playPrayerChime } from '../utils/audioAlert';
@@ -6,13 +6,59 @@ import { calculateHijriFromDate, toBengaliNumerals } from '../utils/hijriCalenda
 import { TRANSLATIONS } from '../utils/translations';
 import { UserAccount, AuthMode } from '../types/auth';
 
+const LiveClockBadge: React.FC<{ use24Hour: boolean; fallbackStr?: string }> = ({ use24Hour, fallbackStr }) => {
+  const [timeStr, setTimeStr] = useState<string>(() => {
+    if (fallbackStr) return fallbackStr;
+    return new Date().toLocaleTimeString('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: !use24Hour,
+    });
+  });
+
+  useEffect(() => {
+    const update = () => {
+      setTimeStr(
+        new Date().toLocaleTimeString('en-US', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: !use24Hour,
+        })
+      );
+    };
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [use24Hour]);
+
+  return (
+    <div
+      id="live-clock-badge"
+      className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-900/80 border border-emerald-700/50 text-emerald-100 text-sm font-mono shadow-sm"
+    >
+      <span className="relative flex h-2 w-2">
+        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+      </span>
+      <span className="font-semibold">{timeStr}</span>
+      <span className="text-[10px] bg-amber-400/20 text-amber-300 font-bold px-1.5 py-0.5 rounded border border-amber-400/30">
+        IST
+      </span>
+    </div>
+  );
+};
+
 interface HeaderProps {
   locations: LocationMeta[];
   selectedLocationId: string;
   onSelectLocation: (id: string) => void;
   customOffset: number;
   onCustomOffsetChange: (val: number) => void;
-  currentTimeStr: string;
+  currentTimeStr?: string;
   use24Hour: boolean;
   onToggle24Hour: () => void;
   asrMethod: 'hanafi' | 'shafii';
@@ -107,19 +153,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Live Clock & Action Controls */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* Live Clock badge */}
-          <div
-            id="live-clock-badge"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-900/80 border border-emerald-700/50 text-emerald-100 text-sm font-mono shadow-sm"
-          >
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
-            </span>
-            <span className="font-semibold">{currentTimeStr}</span>
-            <span className="text-[10px] bg-amber-400/20 text-amber-300 font-bold px-1.5 py-0.5 rounded border border-amber-400/30">
-              IST
-            </span>
-          </div>
+          <LiveClockBadge use24Hour={use24Hour} fallbackStr={currentTimeStr} />
 
           {/* 12h / 24h Toggle */}
           <button

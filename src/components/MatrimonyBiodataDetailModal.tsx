@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   X,
   Phone,
@@ -14,6 +14,7 @@ import {
   Users,
   Edit3,
   Trash2,
+  Check,
 } from 'lucide-react';
 import { MatrimonyBiodata, AppLanguage } from '../types';
 import { getMatrimonyDisplay } from '../utils/portalTranslations';
@@ -35,6 +36,8 @@ export const MatrimonyBiodataDetailModal: React.FC<MatrimonyBiodataDetailModalPr
   onEdit,
   onDelete,
 }) => {
+  const [copied, setCopied] = useState(false);
+
   if (!isOpen || !biodata) return null;
 
   const d = getMatrimonyDisplay(biodata, lang);
@@ -57,11 +60,16 @@ export const MatrimonyBiodataDetailModal: React.FC<MatrimonyBiodataDetailModalPr
         text: shareText,
         url: window.location.href,
       }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(
-        `${d.codeName} | ${lang === 'en' ? 'Age' : 'বয়স'}: ${biodata.age} | ${lang === 'en' ? 'Profession' : 'পেশা'}: ${d.profession} | ${lang === 'en' ? 'District' : 'জেলা'}: ${d.district} | ${lang === 'en' ? 'Guardian Phone' : 'অভিভাবকের ফোন'}: ${biodata.guardianPhone}`
-      );
-      alert(lang === 'en' ? 'Biodata summary copied to clipboard!' : 'বায়োডাটার সারসংক্ষেপ কপি করা হয়েছে!');
+    } else if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(
+          `${d.codeName} | ${lang === 'en' ? 'Age' : 'বয়স'}: ${biodata.age} | ${lang === 'en' ? 'Profession' : 'পেশা'}: ${d.profession} | ${lang === 'en' ? 'District' : 'জেলা'}: ${d.district} | ${lang === 'en' ? 'Guardian Phone' : 'অভিভাবকের ফোন'}: ${biodata.guardianPhone}`
+        )
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2500);
+        })
+        .catch(() => {});
     }
   };
 
@@ -122,10 +130,11 @@ export const MatrimonyBiodataDetailModal: React.FC<MatrimonyBiodataDetailModalPr
 
             <button
               onClick={handleShare}
-              className="p-2 rounded-lg text-emerald-300 hover:text-white hover:bg-emerald-800/60 transition-colors cursor-pointer"
+              className="p-2 rounded-lg text-emerald-300 hover:text-white hover:bg-emerald-800/60 transition-colors cursor-pointer flex items-center gap-1"
               title={lang === 'en' ? 'Share' : 'শেয়ার করুন'}
             >
-              <Share2 className="w-4 h-4" />
+              {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
+              {copied && <span className="text-[10px] text-emerald-400 font-bold">{lang === 'en' ? 'Copied' : 'কপি'}</span>}
             </button>
             <button
               onClick={onClose}

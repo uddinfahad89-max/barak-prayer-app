@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   X,
   User,
@@ -14,6 +14,7 @@ import {
   Heart,
   Edit3,
   Trash2,
+  Check,
 } from 'lucide-react';
 import { ImamBiodata, AppLanguage } from '../types';
 import { getImamDisplay } from '../utils/portalTranslations';
@@ -35,6 +36,8 @@ export const ImamBiodataDetailModal: React.FC<ImamBiodataDetailModalProps> = ({
   onEdit,
   onDelete,
 }) => {
+  const [copied, setCopied] = useState(false);
+
   if (!isOpen || !biodata) return null;
 
   const d = getImamDisplay(biodata, lang);
@@ -46,19 +49,16 @@ export const ImamBiodataDetailModal: React.FC<ImamBiodataDetailModalProps> = ({
       : `আসসালামু আলাইকুম হযরত। আমরা আপনার '${biodata.fullName}' (${biodata.title}) ইমামতির বায়োডাটা দেখেছি। আমাদের মসজিদের ইমাম/খতীব নিয়োগ সংক্রান্ত বিষয়ে আপনার সাথে আলোচনা করতে চাই।`
   );
 
-  const handleWhatsApp = () => {
-    window.open(`https://wa.me/${cleanNumber}?text=${message}`, '_blank');
-  };
-
-  const handleCall = () => {
-    window.open(`tel:${biodata.contactPhone}`, '_self');
-  };
-
   const handleShare = () => {
     const text = `${d.fullName} (${d.title})\n${lang === 'en' ? 'Qualification' : 'যোগ্যতা'}: ${d.qualification}\n${lang === 'en' ? 'Institution' : 'মাদ্রাসা'}: ${d.institution}\n${lang === 'en' ? 'Experience' : 'অভিজ্ঞতা'}: ${biodata.experienceYears} ${lang === 'en' ? 'years' : 'বছর'} | ${lang === 'en' ? 'Age' : 'বয়স'}: ${biodata.age}\n${lang === 'en' ? 'Location' : 'বর্তমান জেলা'}: ${d.currentLocation}\n${lang === 'en' ? 'Honorarium' : 'প্রত্যাশিত হাদিয়া'}: ₹${biodata.expectedSalary.toLocaleString('en-IN')}\n${lang === 'en' ? 'Contact' : 'যোগাযোগ'}: ${biodata.contactPhone}`;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      alert(lang === 'en' ? 'Imam profile copied to clipboard!' : 'ইমাম সাহেবের বায়োডাটা ক্লিপবোর্ডে কপি করা হয়েছে!');
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2500);
+        })
+        .catch(() => {});
     }
   };
 
@@ -138,20 +138,22 @@ export const ImamBiodataDetailModal: React.FC<ImamBiodataDetailModalProps> = ({
 
             {/* Direct Connect Buttons */}
             <div className="flex items-center gap-2">
-              <button
-                onClick={handleWhatsApp}
-                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer"
+              <a
+                href={`https://wa.me/${cleanNumber}?text=${message}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95"
               >
                 <MessageCircle className="w-4 h-4 fill-white" />
                 <span>{lang === 'en' ? 'WhatsApp' : 'WhatsApp এ কথা বলুন'}</span>
-              </button>
-              <button
-                onClick={handleCall}
-                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#E2A336] hover:bg-[#c98e2a] text-[#03221F] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer"
+              </a>
+              <a
+                href={`tel:${biodata.contactPhone}`}
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#E2A336] hover:bg-[#c98e2a] text-[#03221F] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95"
               >
                 <Phone className="w-4 h-4" />
                 <span>{lang === 'en' ? 'Call Now' : 'কল করুন'}</span>
-              </button>
+              </a>
             </div>
           </div>
 
@@ -253,8 +255,16 @@ export const ImamBiodataDetailModal: React.FC<ImamBiodataDetailModalProps> = ({
               onClick={handleShare}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-900/80 hover:bg-emerald-800 text-emerald-200 font-semibold transition-colors cursor-pointer"
             >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>{lang === 'en' ? 'Share' : 'শেয়ার'}</span>
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
+              <span>
+                {copied
+                  ? lang === 'en'
+                    ? 'Copied!'
+                    : 'কপি হয়েছে!'
+                  : lang === 'en'
+                  ? 'Share'
+                  : 'শেয়ার'}
+              </span>
             </button>
           </div>
 
