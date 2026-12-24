@@ -80,9 +80,9 @@ export default function App() {
   // Cached location state for instant startup
   const [selectedLocationId, setSelectedLocationId] = useState<string>(() => {
     try {
-      return localStorage.getItem(STORAGE_LOC_ID_KEY) || 'silchar';
+      return localStorage.getItem(STORAGE_LOC_ID_KEY) || 'patharkandi';
     } catch {
-      return 'silchar';
+      return 'patharkandi';
     }
   });
   const [customOffset, setCustomOffset] = useState<number>(0);
